@@ -24,43 +24,11 @@ dependencies {
     testImplementation(kotlin("test"))
 }
 
+val viewerMainClass = "io.viewer360.desktop.MainKt"
 compose.desktop {
     application {
-        mainClass = "io.viewer360.desktop.MainKt"
+        mainClass = viewerMainClass
         javaHome = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }.get().metadata.installationPath.asFile.absolutePath
-        nativeDistributions {
-            packageName = "360 Viewer"
-            packageVersion = providers.gradleProperty("viewerVersion").getOrElse("1.0.1")
-            modules("jdk.unsupported", "java.logging", "java.management", "jdk.crypto.ec")
-        }
-    }
-}
-
-// LWJGL uses the natives-<platform>.jar suffix to pair a native jar with its bindings.
-tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
-    mangleJarFilesNames.set(false)
-}
-
-if (System.getProperty("os.name").startsWith("Mac")) {
-    val nativeJars = configurations.runtimeClasspath.get().filter {
-        it.name.startsWith("lwjgl") && it.name.contains("-natives-macos")
-    }
-    val stagedResources = layout.buildDirectory.dir("viewer-resources")
-    val stageResources = tasks.register<Sync>("stageResources") {
-        // Keep platform jars intact so LWJGL can verify and extract the native libraries.
-        from(nativeJars) { into("common/lwjgl") }
-        into(stagedResources)
-    }
-    compose.desktop.application.nativeDistributions {
-        appResourcesRootDir.set(stagedResources)
-    }
-    tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(stageResources) }
-    afterEvaluate {
-        tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
-            // jpackage already adds the staged jars to its classpath.
-            val jars = project.files(files.from.toList()) - nativeJars
-            files.setFrom(jars)
-        }
     }
 }
 
@@ -71,8 +39,7 @@ tasks.register<JavaExec>("downloadModels") {
     classpath = sourceSets.main.get().runtimeClasspath
 }
 
-// Keep the regular app image native to its host. Only the standalone JAR
-// needs the other operating systems' libraries and their integrity metadata.
+// Fetch other platforms only for the cross-platform distribution tasks.
 val universalNatives = configurations.create("universalNatives") {
     isCanBeConsumed = false
     isTransitive = false
@@ -83,8 +50,47 @@ dependencies {
         for (module in listOf("lwjgl", "lwjgl-bgfx", "lwjgl-glfw")) {
             universalNatives("org.lwjgl:$module:$lwjglVersion:natives-$platform")
         }
+        // The macOS Skiko JAR contains both Intel and Apple Silicon libraries.
+        if (platform == "macos") continue
         val skikoPlatform = if (platform.endsWith("-arm64")) platform else "$platform-x64"
         universalNatives("org.jetbrains.skiko:skiko-awt-runtime-$skikoPlatform:0.9.22.2")
+    }
+}
+
+val distributionLibraries = configurations.runtimeClasspath.get().filter {
+    // Drop the second copy when building on an Intel Mac.
+    !it.name.startsWith("skiko-awt-runtime-macos-x64-")
+} + universalNatives
+
+// A relative Class-Path keeps java -jar working from any directory. The native
+// JARs keep their original names, resources and integrity checks.
+val launcherJar = tasks.register<Jar>("launcherJar") {
+    archiveFileName.set("360-Viewer.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("launcher"))
+    from(sourceSets.main.get().output)
+    val libraryPaths = distributionLibraries.elements.map { files ->
+        files.map { "lib/${it.asFile.name}" }.sorted().joinToString(" ")
+    }
+    manifest.attributes("Main-Class" to viewerMainClass, "Class-Path" to libraryPaths)
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+}
+
+tasks.register<Zip>("distZip") {
+    group = "distribution"
+    description = "Package the viewer, launchers and libraries for Windows, macOS and Linux."
+    archiveFileName.set("360-Viewer-dist.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    into("360-Viewer") {
+        from(launcherJar)
+        from("src/dist/360-Viewer.bat", "src/dist/README.txt")
+        from("src/dist/360-Viewer.sh") {
+            filePermissions { unix("0755") }
+        }
+        into("lib") { from(distributionLibraries) }
     }
 }
 
@@ -92,14 +98,13 @@ tasks.register<Jar>("universalJar") {
     group = "distribution"
     description = "Build one executable JAR for Windows, macOS and Linux."
     archiveFileName.set("360-Viewer.jar")
-    manifest.attributes("Main-Class" to "io.viewer360.desktop.MainKt", "Multi-Release" to "true")
+    manifest.attributes("Main-Class" to viewerMainClass, "Multi-Release" to "true")
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     from(sourceSets.main.get().output)
-    val runtime = configurations.runtimeClasspath.get()
-    dependsOn(runtime)
-    for (dependency in (runtime + universalNatives).sortedBy { it.name }) {
+    dependsOn(distributionLibraries)
+    for (dependency in distributionLibraries.sortedBy { it.name }) {
         from(zipTree(dependency)) {
             exclude("META-INF/MANIFEST.MF", "META-INF/INDEX.LIST", "**/module-info.class",
                 "META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA")

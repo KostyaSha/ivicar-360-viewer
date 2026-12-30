@@ -14,20 +14,7 @@ concurrency:
 
 jobs:
   package:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-2025
-            platform: windows-x64
-          - os: macos-latest
-            platform: macos-arm64
-          - os: macos-15-intel
-            platform: macos-x64
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    env:
-      PLATFORM: ${{ matrix.platform }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,73 +23,71 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Set package version
-        shell: bash
-        run: |
-          version=1.0.1
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            [[ "$GITHUB_REF_NAME" =~ ^v[1-9][0-9]*\.[0-9]+\.[0-9]+$ ]] || exit 1
-            version=${GITHUB_REF_NAME#v}
-          fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-      - name: Test and build the application image
-        shell: bash
-        run: |
-          ./gradlew --no-daemon "-PviewerVersion=$VERSION" \
-            :shared:jvmTest :renderer-bgfx-jvm:test :desktopApp:test :desktopApp:createDistributable
-      - name: Build universal JAR
-        if: runner.os == 'Windows'
-        run: .\gradlew.bat --no-daemon :desktopApp:universalJar
-      - name: Test the JAR and create the Windows installer and portable ZIP
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./.github/scripts/package-windows.ps1
-      - name: Create and verify macOS disk image
-        if: runner.os == 'macOS'
-        run: bash .github/scripts/package-macos.sh
+      - name: Run tests and build the distribution
+        run: ./gradlew --no-daemon :shared:jvmTest :renderer-bgfx-jvm:test :desktopApp:test :desktopApp:distZip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: desktop-${{ matrix.platform }}
-          path: dist/*
+          name: viewer-dist
+          path: desktopApp/build/distributions/360-Viewer-dist.zip
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
 
-  publish:
+  verify:
     needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: viewer-dist
+          path: dist
+      - name: Open a test model with the packaged launcher
+        shell: bash
+        env:
+          SKIKO_RENDER_API: SOFTWARE
+        run: |
+          case "$RUNNER_OS" in
+            Windows) python .github/scripts/check-dist.py dist/360-Viewer-dist.zip ;;
+            macOS) python3 .github/scripts/check-dist.py dist/360-Viewer-dist.zip ;;
+            Linux) xvfb-run -a python3 .github/scripts/check-dist.py dist/360-Viewer-dist.zip ;;
+          esac
+
+  publish:
+    needs: verify
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: desktop-*
-          merge-multiple: true
+          name: viewer-dist
           path: dist
-      - name: Check release files and publish
+      - name: Publish the tested ZIP
         working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          base="360-Viewer-$GITHUB_REF_NAME"
-          files=("360-Viewer.jar" "$base-windows-x64.msi" "$base-windows-x64-portable.zip"
-                 "$base-macos-arm64.dmg" "$base-macos-x64.dmg")
-          for file in "${files[@]}"; do test -s "$file"; done
-          sha256sum "${files[@]}" > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "360 Viewer for IVICAR $GITHUB_REF_NAME" \
-            --notes-file - "${files[@]}" SHA256SUMS.txt <<'NOTES'
-          **Universal JAR** — with a desktop installation of Java 21, run `java -jar 360-Viewer.jar`. The same file includes graphics libraries for Windows x64, macOS (Apple Silicon and Intel), and Linux (x64 and ARM64, X11).
+          cat > notes.md <<'NOTES'
+          Download **360-Viewer-dist.zip** and extract the entire archive. Install **Java 21** for your system and open the extracted `360-Viewer` folder.
 
-          **Native downloads** include their own Java runtime.
+          - **Windows x64** — double-click `360-Viewer.bat`.
+          - **macOS (Apple Silicon and Intel) and Linux (x64 and ARM64, X11)** — run `./360-Viewer.sh` in a terminal.
+          - **All platforms** — you can also run `java -jar 360-Viewer.jar`. Keep the `lib` folder next to the JAR.
 
-          - **Windows x64** — run the MSI installer, or extract the entire portable ZIP and open **360 Viewer.exe**.
-          - **Mac with Apple Silicon** — open the **macos-arm64.dmg** image and drag **360 Viewer** to **Applications**.
-          - **Mac with Intel** — use **macos-x64.dmg** and drag **360 Viewer** to **Applications**.
-
-          On first launch, select **Open file…** or **Catalog → Refresh**. Models and camera recordings are not bundled. Switch languages with **EN / RU**.
-
-          These builds have no publisher certificate or Apple notarization. The operating system may display a security warning. SHA256SUMS.txt lists the checksums of all five downloads.
+          Choose **Open file…** for a local model or **Catalog → Refresh** to browse public models. The download contains no vehicle models or Java runtime.
           NOTES
+          printf '\nSHA-256 of `360-Viewer-dist.zip`\n\n`%s`\n' "$(sha256sum 360-Viewer-dist.zip | cut -d' ' -f1)" >> notes.md
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "360 Viewer for IVICAR $GITHUB_REF_NAME" --notes-file notes.md 360-Viewer-dist.zip

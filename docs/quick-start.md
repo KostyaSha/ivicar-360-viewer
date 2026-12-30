@@ -1,6 +1,12 @@
 # Open your first IVICAR model in 360 Viewer
 
-Start with a [download](../README.md#download). With Java 21 installed, you can run `java -jar 360-Viewer.jar` on Windows, macOS or Linux. Windows and macOS also have packages with a bundled runtime. To [run from source](../README.md#run-from-source), install JDK 21. The first build needs an internet connection to download Gradle and the dependencies.
+Install a desktop JDK 21 and [download the ZIP](../README.md#download). Extract the entire archive and open the `360-Viewer` folder. Keep `lib/` next to `360-Viewer.jar`.
+
+- On Windows, double-click `360-Viewer.bat`.
+- On macOS or Linux, open a terminal in this folder and run `./360-Viewer.sh`.
+- On any platform, you can also run `java -jar 360-Viewer.jar`.
+
+To [run from source](../README.md#run-from-source), use the Gradle wrapper. The first build needs an internet connection to download Gradle and the dependencies.
 
 Choose **RU** next to the export button to switch to Russian or **EN** to return to English. The viewer remembers your choice after you close it.
 

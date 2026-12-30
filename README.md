@@ -4,17 +4,20 @@
 
 ## Download
 
-**[Download the universal JAR](https://github.com/KostyaSha/ivicar-360-viewer/releases/latest/download/360-Viewer.jar)** · [Windows and macOS packages](#windows-and-macos-packages) · [Quick start](docs/quick-start.md) · [Four-camera setup](docs/cameras.md)
+**[Download 360-Viewer-dist.zip](https://github.com/KostyaSha/ivicar-360-viewer/releases/latest/download/360-Viewer-dist.zip)** · [Quick start](docs/quick-start.md) · [Four-camera setup](docs/cameras.md)
 
-The same file works on Windows x64, macOS (Intel and Apple Silicon) and Linux (x64 and ARM64, X11). It requires **Java 21**.
+The same ZIP works on Windows x64, macOS (Intel and Apple Silicon) and Linux (x64 and ARM64, X11).
 
-1. Open a terminal in the folder containing `360-Viewer.jar`. Use PowerShell on Windows or Terminal on macOS and Linux.
-2. Run `java -version`. If Java is missing or older than 21, install JDK 21 and reopen the terminal.
-3. Run the viewer.
+1. Install a desktop **JDK 21** for your system. Run `java -version` in a new terminal to check the installation.
+2. Extract the entire ZIP and open the `360-Viewer` folder. Keep `lib/` next to `360-Viewer.jar`.
+3. Start the viewer using the launcher for your system.
 
-```sh
-java -jar 360-Viewer.jar
-```
+| Platform | How to start |
+| --- | --- |
+| Windows | Double-click `360-Viewer.bat` or run `.\360-Viewer.bat` in PowerShell. |
+| macOS and Linux | Run `./360-Viewer.sh` in a terminal. If the file is missing execute permission, use `sh 360-Viewer.sh`. |
+
+You can also run `java -jar 360-Viewer.jar` in the extracted folder on any platform. The [release notes](https://github.com/KostyaSha/ivicar-360-viewer/releases/latest) include the ZIP's SHA-256 checksum.
 
 ![A red Porsche 911 in 360 Viewer with the paint, body panel, lighting and wheel controls visible](docs/screenshots/911-studio.png)
 
@@ -28,25 +31,13 @@ Drag to rotate the car and scroll to zoom. Select **Logo** and the red paint swa
 | --- | --- |
 | [![Catalog search for Porsche with the blue 911 selected, viewed from the rear](docs/screenshots/911-catalog.png)](docs/screenshots/911-catalog.png) | [![Silver Porsche 911 with both doors open and the front left door slider at 100%](docs/screenshots/911-doors.png)](docs/screenshots/911-doors.png) |
 
-After the download, you can reopen the cached model directly by ID.
+After the download, reopen the cached model by passing `--model=130200` to either launcher or directly to Java.
 
 ```sh
 java -jar 360-Viewer.jar --model=130200
 ```
 
 To open a local file, use `java -jar 360-Viewer.jar --model="/path/to/vehicle.bin"`.
-
-## Windows and macOS packages
-
-The [native packages on GitHub Releases](https://github.com/KostyaSha/ivicar-360-viewer/releases/latest) include their own Java runtime.
-
-| Platform | Installation |
-| --- | --- |
-| Windows x64 | Run the MSI installer, or extract the entire portable ZIP and open `360 Viewer.exe` inside the folder. |
-| Mac with Apple Silicon | Open the `macos-arm64.dmg` image and drag **360 Viewer** to **Applications**. |
-| Mac with Intel | Open the `macos-x64.dmg` image and drag **360 Viewer** to **Applications**. |
-
-These builds have no publisher certificate or Apple notarization. Windows or macOS may display a security warning. Each release includes `SHA256SUMS.txt` for verifying downloads.
 
 ## Run from source
 
@@ -109,16 +100,15 @@ See [local camera assets](docs/cameras.md) to enable **360° view**, seam profil
 
 ```sh
 ./gradlew :shared:jvmTest :renderer-bgfx-jvm:test :desktopApp:test
-./gradlew :desktopApp:universalJar
-./gradlew :desktopApp:createDistributable
+./gradlew :desktopApp:distZip
 ```
 
-The standalone JAR goes into `desktopApp/build/libs/360-Viewer.jar`.
+The distribution is written to `desktopApp/build/distributions/360-Viewer-dist.zip`. It includes both launchers, the application JAR, its dependencies in `lib/` and a short README.
 
-The desktop application goes into `desktopApp/build/compose/binaries/main/app/`. Add `-Pgpu=true` to the test command on a desktop with GPU access. Tests generate their own small geometry. Camera tests use a configured local pack. The separate `-Plive=true` option requests a real catalog refresh and one temporary model download.
+Add `-Pgpu=true` to the test command on a desktop with GPU access. Tests generate their own small geometry. Camera tests use a configured local pack. The separate `-Plive=true` option requests a real catalog refresh and one temporary model download.
 
 The `shared` module reads and writes the binary format. `renderer-bgfx-jvm` handles GPU rendering via LWJGL and bgfx. `desktopApp` contains the Compose UI, file import, catalog and export.
 
 ## Publish a release
 
-Push a new tag in the form `v1.2.3` to run the [release workflow](.github/workflows/release.yml). It uses the tag as the package version and publishes the universal JAR, installers, portable archive and checksums after all three builds pass. A manual run on a branch builds test packages without publishing a release.
+Push a tag such as `v1.2.3` to run the [release workflow](.github/workflows/release.yml). It builds the ZIP once and uses the packaged launchers to open a test model on Windows, macOS and Linux. Once all three checks pass, the workflow publishes the same ZIP to GitHub Releases and adds its SHA-256 checksum to the release notes. A manual run on a branch builds and checks the ZIP without publishing it.
