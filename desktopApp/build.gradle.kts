@@ -30,7 +30,8 @@ compose.desktop {
         javaHome = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }.get().metadata.installationPath.asFile.absolutePath
         nativeDistributions {
             packageName = "360 Viewer"
-            modules("jdk.unsupported", "java.logging", "java.management")
+            packageVersion = providers.gradleProperty("viewerVersion").getOrElse("1.0.0")
+            modules("jdk.unsupported", "java.logging", "java.management", "jdk.crypto.ec")
         }
     }
 }

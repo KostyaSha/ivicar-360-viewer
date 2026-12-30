@@ -4,7 +4,19 @@
 
 [Quick start](docs/quick-start.md) · [Four-camera setup](docs/cameras.md)
 
-## Run
+## Download
+
+Get the [latest release](https://github.com/KostyaSha/ivicar-360-viewer/releases/latest). Each build includes its own Java runtime. Models and camera assets are optional and downloaded separately.
+
+| Platform | Installation |
+| --- | --- |
+| Windows x64 | Run the MSI installer, or extract the entire portable ZIP and open `360 Viewer.exe` inside the folder. |
+| Mac with Apple Silicon | Open the `macos-arm64.dmg` image and drag **360 Viewer** to **Applications**. |
+| Mac with Intel | Open the `macos-x64.dmg` image and drag **360 Viewer** to **Applications**. |
+
+These builds have no publisher certificate or Apple notarization. Windows or macOS may display a security warning. Each release includes `SHA256SUMS.txt` for verifying downloads.
+
+## Run from source
 
 Install a JDK 21 distribution and run the Gradle wrapper from the project root. The first build downloads Gradle and the project dependencies.
 
@@ -71,3 +83,7 @@ See [local camera assets](docs/cameras.md) to enable **360° view**, seam profil
 The desktop application goes into `desktopApp/build/compose/binaries/main/app/`. Add `-Pgpu=true` to the test command on a desktop with GPU access. Tests generate their own small geometry. Camera tests use a configured local pack. The separate `-Plive=true` option requests a real catalog refresh and one temporary model download.
 
 The `shared` module reads and writes the binary format. `renderer-bgfx-jvm` handles GPU rendering via LWJGL and bgfx. `desktopApp` contains the Compose UI, file import, catalog and export.
+
+## Publish a release
+
+Push a new tag in the form `v1.2.3` to run the [release workflow](.github/workflows/release.yml). It uses the tag as the package version and publishes the installers, portable archive and checksums after all three builds pass. A manual run on a branch builds test packages without publishing a release.

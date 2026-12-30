@@ -1,6 +1,6 @@
 # Open your first IVICAR model in 360 Viewer
 
-Install JDK 21. From the project root, run `./gradlew :desktopApp:run` on macOS or Linux. In Windows PowerShell, run `.\gradlew.bat :desktopApp:run`. The first build needs an internet connection to download Gradle and the dependencies.
+Start with a [Windows or macOS download](../README.md#download). If you prefer to [run from source](../README.md#run-from-source), install JDK 21. The first build needs an internet connection to download Gradle and the dependencies.
 
 Choose **RU** next to the export button to switch to Russian or **EN** to return to English. The viewer remembers your choice after you close it.
 
@@ -12,7 +12,7 @@ The library starts empty. The repository includes no vehicle models, camera reco
 - **Models → Add folder…** searches a folder and its subfolders for BIN and OBJ files.
 - **Catalog → Refresh** lists available models. Select a card to download its archive. You can open local models offline.
 
-To use the terminal, list the public IDs, download the model you want and open it. These examples use ID `160100`.
+If you have the source code, you can also use the terminal to list the public IDs, download the model you want and open it. These examples use ID `160100`.
 
 ### macOS and Linux
 
