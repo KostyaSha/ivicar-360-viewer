@@ -6,7 +6,15 @@
 
 ## Download
 
-Get the [latest release](https://github.com/KostyaSha/ivicar-360-viewer/releases/latest). Each build includes its own Java runtime. Models and camera assets are optional and downloaded separately.
+**[Download the universal JAR](https://github.com/KostyaSha/ivicar-360-viewer/releases/latest/download/360-Viewer.jar)** if you have a desktop installation of Java 21. Run the following command in the download folder.
+
+```sh
+java -jar 360-Viewer.jar
+```
+
+The same file includes graphics libraries for Windows x64, macOS (Intel and Apple Silicon) and Linux (x64 and ARM64, X11). To open a model directly, use `java -jar 360-Viewer.jar --model=/path/to/vehicle.bin`.
+
+The [native packages](https://github.com/KostyaSha/ivicar-360-viewer/releases/latest) include their own Java runtime. All downloads start with an empty model library.
 
 | Platform | Installation |
 | --- | --- |
@@ -77,8 +85,11 @@ See [local camera assets](docs/cameras.md) to enable **360° view**, seam profil
 
 ```sh
 ./gradlew :shared:jvmTest :renderer-bgfx-jvm:test :desktopApp:test
+./gradlew :desktopApp:universalJar
 ./gradlew :desktopApp:createDistributable
 ```
+
+The standalone JAR goes into `desktopApp/build/libs/360-Viewer.jar`.
 
 The desktop application goes into `desktopApp/build/compose/binaries/main/app/`. Add `-Pgpu=true` to the test command on a desktop with GPU access. Tests generate their own small geometry. Camera tests use a configured local pack. The separate `-Plive=true` option requests a real catalog refresh and one temporary model download.
 
@@ -86,4 +97,4 @@ The `shared` module reads and writes the binary format. `renderer-bgfx-jvm` hand
 
 ## Publish a release
 
-Push a new tag in the form `v1.2.3` to run the [release workflow](.github/workflows/release.yml). It uses the tag as the package version and publishes the installers, portable archive and checksums after all three builds pass. A manual run on a branch builds test packages without publishing a release.
+Push a new tag in the form `v1.2.3` to run the [release workflow](.github/workflows/release.yml). It uses the tag as the package version and publishes the universal JAR, installers, portable archive and checksums after all three builds pass. A manual run on a branch builds test packages without publishing a release.

@@ -30,7 +30,7 @@ compose.desktop {
         javaHome = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }.get().metadata.installationPath.asFile.absolutePath
         nativeDistributions {
             packageName = "360 Viewer"
-            packageVersion = providers.gradleProperty("viewerVersion").getOrElse("1.0.0")
+            packageVersion = providers.gradleProperty("viewerVersion").getOrElse("1.0.1")
             modules("jdk.unsupported", "java.logging", "java.management", "jdk.crypto.ec")
         }
     }
@@ -69,6 +69,45 @@ tasks.register<JavaExec>("downloadModels") {
     description = "List public catalog entries or download selected model IDs to the user library."
     mainClass.set("io.viewer360.desktop.DownloadModels")
     classpath = sourceSets.main.get().runtimeClasspath
+}
+
+// Keep the regular app image native to its host. Only the standalone JAR
+// needs the other operating systems' libraries and their integrity metadata.
+val universalNatives = configurations.create("universalNatives") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val lwjglVersion = providers.gradleProperty("lwjglVersion").get()
+dependencies {
+    for (platform in listOf("windows", "macos", "macos-arm64", "linux", "linux-arm64")) {
+        for (module in listOf("lwjgl", "lwjgl-bgfx", "lwjgl-glfw")) {
+            universalNatives("org.lwjgl:$module:$lwjglVersion:natives-$platform")
+        }
+        val skikoPlatform = if (platform.endsWith("-arm64")) platform else "$platform-x64"
+        universalNatives("org.jetbrains.skiko:skiko-awt-runtime-$skikoPlatform:0.9.22.2")
+    }
+}
+
+tasks.register<Jar>("universalJar") {
+    group = "distribution"
+    description = "Build one executable JAR for Windows, macOS and Linux."
+    archiveFileName.set("360-Viewer.jar")
+    manifest.attributes("Main-Class" to "io.viewer360.desktop.MainKt", "Multi-Release" to "true")
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(sourceSets.main.get().output)
+    val runtime = configurations.runtimeClasspath.get()
+    dependsOn(runtime)
+    for (dependency in (runtime + universalNatives).sortedBy { it.name }) {
+        from(zipTree(dependency)) {
+            exclude("META-INF/MANIFEST.MF", "META-INF/INDEX.LIST", "**/module-info.class",
+                "META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA")
+            filesMatching(listOf("META-INF/LICENSE*", "META-INF/NOTICE*")) {
+                path = "META-INF/notices/${dependency.name}/$name"
+            }
+        }
+    }
 }
 
 tasks.test {

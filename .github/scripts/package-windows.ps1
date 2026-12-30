@@ -12,6 +12,22 @@ foreach ($module in 'lwjgl', 'lwjgl-bgfx', 'lwjgl-glfw') {
     if (!(Test-Path "$root/app/$module-[0-9]*-natives-windows.jar")) { throw "Missing $module native library" }
 }
 
+$jar = Join-Path $dist '360-Viewer.jar'
+Copy-Item 'desktopApp/build/libs/360-Viewer.jar' $jar
+$java = Start-Process -FilePath "$env:JAVA_HOME\bin\javaw.exe" -ArgumentList '-jar', '360-Viewer.jar' -WorkingDirectory $dist.FullName -PassThru
+try {
+    $deadline = (Get-Date).AddSeconds(60)
+    do {
+        Start-Sleep -Seconds 1
+        $java.Refresh()
+        if ($java.HasExited) { throw "JAR exited with code $($java.ExitCode)" }
+    } until ($java.MainWindowTitle -eq '360 Viewer for IVICAR' -or (Get-Date) -ge $deadline)
+    if ($java.MainWindowTitle -ne '360 Viewer for IVICAR') { throw 'No JAR window appeared' }
+    Write-Host "Universal JAR opened: $($java.MainWindowTitle)"
+} finally {
+    if (!$java.HasExited) { $java.Kill($true) }
+}
+
 # Use the exact same application image for the portable and installed versions.
 $zip = Join-Path $dist "$base-portable.zip"
 [System.IO.Compression.ZipFile]::CreateFromDirectory($root.Path, $zip, 'Optimal', $true)
@@ -49,5 +65,8 @@ $arguments = @(
 )
 & "$env:JAVA_HOME\bin\jpackage.exe" @arguments
 if ($LASTEXITCODE -ne 0) { throw "jpackage exited with code $LASTEXITCODE" }
-$installer = Get-Item "$dist/360 Viewer-$env:VERSION.msi"
-Rename-Item -LiteralPath $installer.FullName -NewName "$base.msi"
+$installer = Rename-Item -LiteralPath "$dist/360 Viewer-$env:VERSION.msi" -NewName "$base.msi" -PassThru
+$windowsInstaller = New-Object -ComObject WindowsInstaller.Installer
+$database = $windowsInstaller.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $windowsInstaller, @($installer.FullName, 0))
+if (!$database) { throw 'Windows Installer could not open the MSI database' }
+Write-Host 'Windows Installer opened the MSI database'
