@@ -1,20 +1,44 @@
 # 360 Viewer for IVICAR
 
-360 Viewer is an independent desktop app for inspecting IVICAR vehicle models. It opens BIN files, IVICAR TAR.GZ packages and OBJ meshes. Inspect doors, lights, wheels and materials, or preview a vehicle against a local four-camera recording. The interface supports English and Russian.
-
-[Quick start](docs/quick-start.md) · [Four-camera setup](docs/cameras.md)
+360 Viewer is an independent desktop app for inspecting IVICAR vehicle models. Open BIN, TAR.GZ or OBJ files, try different paint colors, move doors and wheels, or preview a vehicle against a four-camera recording. The interface supports English and Russian.
 
 ## Download
 
-**[Download the universal JAR](https://github.com/KostyaSha/ivicar-360-viewer/releases/latest/download/360-Viewer.jar)** if you have a desktop installation of Java 21. Run the following command in the download folder.
+**[Download the universal JAR](https://github.com/KostyaSha/ivicar-360-viewer/releases/latest/download/360-Viewer.jar)** · [Windows and macOS packages](#windows-and-macos-packages) · [Quick start](docs/quick-start.md) · [Four-camera setup](docs/cameras.md)
+
+The same file works on Windows x64, macOS (Intel and Apple Silicon) and Linux (x64 and ARM64, X11). It requires **Java 21**.
+
+1. Open a terminal in the folder containing `360-Viewer.jar`. Use PowerShell on Windows or Terminal on macOS and Linux.
+2. Run `java -version`. If Java is missing or older than 21, install JDK 21 and reopen the terminal.
+3. Run the viewer.
 
 ```sh
 java -jar 360-Viewer.jar
 ```
 
-The same file includes graphics libraries for Windows x64, macOS (Intel and Apple Silicon) and Linux (x64 and ARM64, X11). To open a model directly, use `java -jar 360-Viewer.jar --model=/path/to/vehicle.bin`.
+![A red Porsche 911 in 360 Viewer with the paint, body panel, lighting and wheel controls visible](docs/screenshots/911-studio.png)
 
-The [native packages](https://github.com/KostyaSha/ivicar-360-viewer/releases/latest) include their own Java runtime. All downloads start with an empty model library.
+## Try the Porsche 911
+
+The library starts empty. To load the public IVICAR model shown above, choose **Catalog → Refresh**, search for `130200` and click **porsche 911**. The first download needs an internet connection. If you already have a model, choose **Open file…** to load it offline.
+
+Drag to rotate the car and scroll to zoom. Select **Logo** and the red paint swatch to match the first screenshot. Choose **Parts → Open doors** to see how the panels move.
+
+| Find the model in the catalog | Inspect the doors in Parts |
+| --- | --- |
+| [![Catalog search for Porsche with the blue 911 selected, viewed from the rear](docs/screenshots/911-catalog.png)](docs/screenshots/911-catalog.png) | [![Silver Porsche 911 with both doors open and the front left door slider at 100%](docs/screenshots/911-doors.png)](docs/screenshots/911-doors.png) |
+
+After the download, you can reopen the cached model directly by ID.
+
+```sh
+java -jar 360-Viewer.jar --model=130200
+```
+
+To open a local file, use `java -jar 360-Viewer.jar --model="/path/to/vehicle.bin"`.
+
+## Windows and macOS packages
+
+The [native packages on GitHub Releases](https://github.com/KostyaSha/ivicar-360-viewer/releases/latest) include their own Java runtime.
 
 | Platform | Installation |
 | --- | --- |
@@ -40,7 +64,7 @@ On Windows, open PowerShell in the folder containing `gradlew.bat` and run
 
 The renderer uses Metal on macOS and OpenGL on Windows and Linux/X11. The desktop interface and GPU rendering have been tested on Apple Silicon. Rendering on Windows and Linux still needs verification on a desktop with OpenGL support.
 
-The first launch starts with an empty library. Choose **Open file…** to load a local file, or **Models → Add folder…** to scan a folder for BIN and OBJ files. You can also pass an absolute path on startup.
+Choose **Models → Add folder…** to scan a folder for BIN and OBJ files. You can also pass an absolute path on startup.
 
 ```sh
 ./gradlew :desktopApp:run --args="--model=/path/to/vehicle.bin"
@@ -61,12 +85,12 @@ OBJ import assumes Y-up coordinates, triangulates faces and recognizes groups su
 
 Choose **Catalog → Refresh** to fetch the list from IVICAR and the supplemental Altair571 index. Click a model to download its archive. Network access is optional after building. Local files work offline.
 
-The command-line helper uses the same catalog and library. List published IDs first, then request the IDs you want. The example uses one catalog entry.
+The command-line helper in the source repository uses the same catalog and library. List published IDs first, then download and open the Porsche 911.
 
 ```sh
 ./tools/download-models.sh --list
-./tools/download-models.sh 160100
-./gradlew :desktopApp:run --args="--model=160100"
+./tools/download-models.sh 130200
+./gradlew :desktopApp:run --args="--model=130200"
 ```
 
 Use `--refresh` to replace the cached list. The equivalent Gradle task is `./gradlew :desktopApp:downloadModels --args="--list"`. The helper checks IDs against the catalog and validates downloaded packages before caching them. Existing archives are reused.
